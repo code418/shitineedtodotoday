@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/error_reporting.dart';
 import '../../../core/firebase/firebase_providers.dart';
 import '../../../core/firebase/firebase_setup.dart';
 import '../../tasks/application/tasks_providers.dart';
@@ -34,7 +35,7 @@ Future<void> onHomeWidgetTap(Uri? uri) async {
     ).tick(occurrenceId);
     debugPrint('Home widget tick $occurrenceId: ${result.name}');
   } catch (error, stackTrace) {
-    debugPrint('Home widget tick failed: $error\n$stackTrace');
+    reportHandledError('Home widget tick', error, stackTrace);
   } finally {
     container.dispose();
   }

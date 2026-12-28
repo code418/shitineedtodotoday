@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/error_reporting.dart';
 import '../../notifications/application/device_registration.dart';
 import '../../notifications/application/push_registrar.dart';
 import '../../tasks/data/occurrence_repository.dart';
@@ -142,8 +142,8 @@ class SignInService {
           await occurrences.upsert(user.uid, occurrence);
         }
         merged = plan.tasks.length;
-      } catch (error) {
-        debugPrint('Merging guest tasks failed: $error');
+      } catch (error, stackTrace) {
+        reportHandledError('Merging guest tasks', error, stackTrace);
         mergeFailed = true;
       }
     }

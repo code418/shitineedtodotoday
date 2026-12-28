@@ -33,12 +33,12 @@ class _RecordingPrefsRepository implements NotificationPrefsRepository {
       timeZoneWrites.add((ownerId, timeZone));
 }
 
-/// Push messaging whose permission prompt fails (e.g. the user declined).
-class _DecliningPushMessaging extends FakePushMessaging {
-  _DecliningPushMessaging() : super('tok');
+/// Push messaging that can't produce a token (e.g. no Play services).
+class _BrokenPushMessaging extends FakePushMessaging {
+  _BrokenPushMessaging() : super('tok');
 
   @override
-  Future<void> requestPermission() async => throw Exception('declined');
+  Future<String?> getToken() async => throw Exception('no token');
 }
 
 void main() {
@@ -81,7 +81,7 @@ void main() {
       overrides: [
         pushRegistrarProvider.overrideWithValue(
           PushRegistrar(
-            messaging: _DecliningPushMessaging(),
+            messaging: _BrokenPushMessaging(),
             tokens: tokens,
             platform: 'android',
           ),

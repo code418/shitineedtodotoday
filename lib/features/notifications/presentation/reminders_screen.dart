@@ -5,6 +5,7 @@ import '../../../core/design/design.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
+import '../application/notification_permission.dart';
 import '../application/notification_providers.dart';
 import '../domain/notification_prefs.dart';
 import '../domain/reminder_logic.dart';
@@ -100,8 +101,12 @@ class RemindersScreen extends ConsumerWidget {
                       const SizedBox(width: AppSpacing.x3),
                       AppSwitch(
                         value: prefs.dailyNudgeEnabled,
-                        onChanged: (v) =>
-                            save(prefs.copyWith(dailyNudgeEnabled: v)),
+                        onChanged: (v) {
+                          save(prefs.copyWith(dailyNudgeEnabled: v));
+                          if (v) {
+                            ref.read(notificationPermissionProvider).request();
+                          }
+                        },
                       ),
                     ],
                   ),

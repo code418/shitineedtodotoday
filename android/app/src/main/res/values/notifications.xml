@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Permanent: Android keeps each user's settings against this id. -->
+    <string name="reminders_channel_id" translatable="false">reminders</string>
+    <string name="reminders_channel_name">Reminders</string>
+    <string name="reminders_channel_description">Your gentle daily nudge.</string>
+    <color name="notification_accent">#FF4C6FFF</color>
+</resources>

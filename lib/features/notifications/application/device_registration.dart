@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/error_reporting.dart';
 import 'notification_providers.dart';
 import 'push_registrar.dart';
 
@@ -17,18 +17,18 @@ class DeviceRegistration {
   final Ref _ref;
 
   /// Best-effort. Each step is read and run independently, so one failing
-  /// (e.g. declined notification permission) never skips the other, and
+  /// (e.g. no Play services) never skips the other, and
   /// nothing here ever throws to the caller.
   Future<void> registerFor(String ownerId) async {
     try {
       await _ref.read(pushRegistrarProvider).registerFor(ownerId);
     } catch (error, stackTrace) {
-      debugPrint('Push registration failed: $error\n$stackTrace');
+      reportHandledError('Push registration', error, stackTrace);
     }
     try {
       await _ref.read(timeZoneRegistrarProvider).registerFor(ownerId);
     } catch (error, stackTrace) {
-      debugPrint('Time-zone registration failed: $error\n$stackTrace');
+      reportHandledError('Time-zone registration', error, stackTrace);
     }
   }
 }

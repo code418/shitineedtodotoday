@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/firebase/error_reporting.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../data/home_widget_bridge.dart';
@@ -43,9 +43,9 @@ class _WidgetPublisher {
     if (json == _last) return;
     _last = json;
     unawaited(
-      _bridge.publish(json).catchError((Object error) {
+      _bridge.publish(json).catchError((Object error, StackTrace stackTrace) {
         _last = null; // let the next change retry
-        debugPrint('Home widget update failed: $error');
+        reportHandledError('Home widget update', error, stackTrace);
       }),
     );
   }

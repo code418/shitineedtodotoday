@@ -60,6 +60,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- How FCM shows a push while the app is in the background. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/reminders_channel_id" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+
         <!-- Analytics is opt-in: nothing is collected until the user turns it on
              (AnalyticsService), and never for advertising. -->
         <meta-data
