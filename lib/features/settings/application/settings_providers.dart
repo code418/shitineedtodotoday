@@ -54,6 +54,15 @@ class SettingsController extends Notifier<AppSettings> {
     );
   }
 
+  /// Stores the choice only; [AnalyticsService.setEnabled] also applies it.
+  Future<void> setAnalyticsEnabled(bool value) async {
+    state = state.copyWith(analyticsEnabled: value);
+    await _persist(
+      () => ref.read(settingsRepositoryProvider).setAnalyticsEnabled(value),
+      'usage-stats choice',
+    );
+  }
+
   /// Runs a local settings write, swallowing (and logging) any failure. The
   /// optimistic state update already happened and self-heals on next launch, so
   /// a benign SharedPreferences error must NOT bubble up as an unhandled async

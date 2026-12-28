@@ -1,12 +1,14 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snitd/core/firebase/local_data_cache.dart';
 import 'package:snitd/features/auth/application/account_deletion_service.dart';
 import 'package:snitd/features/auth/data/account_deletion_api.dart';
 import 'package:snitd/features/auth/data/auth_repository.dart';
 import 'package:snitd/features/home_widget/data/home_widget_bridge.dart';
 import 'package:snitd/features/notifications/application/push_registrar.dart';
+import 'package:snitd/features/settings/application/settings_providers.dart';
 
 import '../../push_registrar_test.dart'
     show FakePushMessaging, FakePushTokenRepository;
@@ -80,7 +82,9 @@ void main() {
   late FakePushTokenRepository tokens;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({'analytics_enabled': true});
+    final prefs = await SharedPreferences.getInstance();
     log = [];
     auth = _Auth(log);
     api = _Api(log);
@@ -89,6 +93,7 @@ void main() {
     tokens = FakePushTokenRepository();
     container = ProviderContainer(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
         authRepositoryProvider.overrideWithValue(auth),
         accountDeletionApiProvider.overrideWithValue(api),
         localDataCacheProvider.overrideWithValue(cache),
@@ -115,6 +120,11 @@ void main() {
     expect(bridge.stored, isNull);
     expect(tokens.removed.single.owner, 'old');
     expect(tokens.registered.single.owner, 'new');
+    // The new guest hasn't consented to anything.
+    expect(
+      container.read(settingsControllerProvider).analyticsEnabled,
+      isFalse,
+    );
   });
 
   test('a server failure changes nothing here and is reported', () async {

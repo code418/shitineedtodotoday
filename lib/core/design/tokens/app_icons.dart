@@ -16,6 +16,8 @@ abstract final class AppIcons {
   static const IconData expandMore = Symbols.expand_more_rounded;
   static const IconData close = Symbols.close_rounded;
   static const IconData info = Symbols.info_rounded;
+  static const IconData privacy = Symbols.shield_rounded;
+  static const IconData help = Symbols.help_rounded;
   static const IconData favorite = Symbols.favorite_rounded;
   static const IconData error = Symbols.error_rounded;
   static const IconData edit = Symbols.edit_rounded;

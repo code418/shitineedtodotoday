@@ -20,6 +20,12 @@ class AppStrings {
     required this.settingsTitle,
     required this.profanityTitle,
     required this.profanitySubtitle,
+    required this.usageStatsTitle,
+    required this.usageStatsSubtitle,
+    required this.privacyPolicy,
+    required this.contactSupport,
+    required this.licences,
+    required this.versionLabel,
     required this.composerNewTitle,
     required this.composerEditTitle,
     required this.composerTitleLabel,
@@ -223,6 +229,12 @@ class AppStrings {
   final String settingsTitle;
   final String profanityTitle;
   final String profanitySubtitle;
+  final String usageStatsTitle;
+  final String usageStatsSubtitle;
+  final String privacyPolicy;
+  final String contactSupport;
+  final String licences;
+  final String versionLabel;
 
   // Task composer
   final String composerNewTitle;
@@ -482,6 +494,14 @@ class AppStrings {
     profanityTitle: 'Profanity mode',
     profanitySubtitle:
         'Swap the wording for something a little more… honest. Off by default.',
+    usageStatsTitle: 'Share usage stats',
+    usageStatsSubtitle:
+        'Counts of which features get used, never '
+        'your task names. Off unless you turn it on.',
+    privacyPolicy: 'Privacy policy',
+    contactSupport: 'Get help',
+    licences: 'Open-source licences',
+    versionLabel: 'Version',
     composerNewTitle: 'New task',
     composerEditTitle: 'Edit task',
     composerTitleLabel: 'What needs doing?',
@@ -701,6 +721,14 @@ class AppStrings {
     profanityTitle: 'Profanity mode',
     profanitySubtitle:
         'Swap the wording for something a little more… honest. Off by default.',
+    usageStatsTitle: 'Share usage stats',
+    usageStatsSubtitle:
+        'Counts of which features get used, never '
+        'what your shit is called. Off unless you turn it on.',
+    privacyPolicy: 'Privacy policy',
+    contactSupport: 'Get help',
+    licences: 'Open-source licences',
+    versionLabel: 'Version',
     composerNewTitle: 'New shit',
     composerEditTitle: 'Edit shit',
     composerTitleLabel: "What's the shit?",

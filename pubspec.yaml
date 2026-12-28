@@ -50,6 +50,8 @@ dependencies:
   flutter_timezone: ^5.1.0
   home_widget: ^0.10.0
   cloud_functions: ^6.5.1
+  url_launcher: ^6.3.3
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

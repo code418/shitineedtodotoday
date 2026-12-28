@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
+import '../../../core/links/app_links.dart';
 import '../../home_widget/data/home_widget_bridge.dart';
+import '../application/app_version.dart';
 import '../application/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -176,6 +179,50 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ],
+          const SizedBox(height: AppSpacing.x4),
+          const UsageStatsCard(),
+          const SizedBox(height: AppSpacing.x4),
+          _LinkCard(
+            icon: AppIcons.privacy,
+            label: strings.privacyPolicy,
+            onTap: () => openLink(
+              context,
+              ref,
+              AppLinks.privacy,
+              fallback: '${AppLinks.privacy}',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          _LinkCard(
+            icon: AppIcons.help,
+            label: strings.contactSupport,
+            onTap: () => openLink(
+              context,
+              ref,
+              AppLinks.support,
+              fallback: AppLinks.supportEmail,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          _LinkCard(
+            icon: AppIcons.info,
+            label: strings.licences,
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: strings.appTitle,
+              applicationVersion: ref.read(appVersionProvider).value,
+            ),
+          ),
+          if (ref.watch(appVersionProvider).value case final version?) ...[
+            const SizedBox(height: AppSpacing.x4),
+            Text(
+              '${strings.versionLabel} $version',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.palette.textMuted),
+            ),
+          ],
           if (kDebugMode) ...[
             const SizedBox(height: AppSpacing.x4),
             AppCard(
@@ -195,6 +242,77 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A tappable settings row that leads somewhere else.
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    onTap: onTap,
+    interactive: true,
+    child: Row(
+      children: [
+        Icon(icon, color: context.palette.brand),
+        const SizedBox(width: AppSpacing.x4),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The usage-stats opt-in, shared by Settings and onboarding. Off by default.
+class UsageStatsCard extends ConsumerWidget {
+  const UsageStatsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(appStringsProvider);
+    final theme = Theme.of(context);
+    return AppCard(
+      // One screen-reader node: "Share usage stats, …, switch, off".
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    strings.usageStatsTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    strings.usageStatsSubtitle,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.x3),
+            AppSwitch(
+              value: ref.watch(
+                settingsControllerProvider.select((s) => s.analyticsEnabled),
+              ),
+              onChanged: ref.read(analyticsServiceProvider).setEnabled,
+            ),
+          ],
+        ),
       ),
     );
   }

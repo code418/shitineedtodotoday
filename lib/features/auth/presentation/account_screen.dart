@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/links/app_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../features/settings/application/settings_providers.dart';
 import '../../notifications/application/device_registration.dart';
@@ -63,6 +65,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             email: _emailCtrl.text.trim(),
             password: _passwordCtrl.text,
           );
+      ref.read(analyticsServiceProvider).log(AnalyticsEvent.accountSaved);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -104,6 +107,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (!mounted) return;
       // linked == false → the user dismissed the Google picker; stay quiet.
       if (linked) {
+        ref.read(analyticsServiceProvider).log(AnalyticsEvent.accountSaved);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(strings.accountUpgraded)));
@@ -420,6 +424,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               onPressed: _loading ? null : _signOut,
             ),
           ],
+          const SizedBox(height: AppSpacing.x4),
+          Center(
+            child: TextButton(
+              onPressed: () => openLink(
+                context,
+                ref,
+                AppLinks.privacy,
+                fallback: '${AppLinks.privacy}',
+              ),
+              child: Text(strings.privacyPolicy),
+            ),
+          ),
           // Guests too: their data is on our servers as well.
           if (status.signedIn) ...[
             const SizedBox(height: AppSpacing.x5),
