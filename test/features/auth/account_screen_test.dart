@@ -11,6 +11,7 @@ import 'package:snitd/app/router.dart';
 import 'package:snitd/core/design/widgets/app_button.dart';
 import 'package:snitd/core/firebase/firebase_providers.dart';
 import 'package:snitd/core/strings/app_strings.dart';
+import 'package:snitd/features/auth/application/account_deletion_service.dart';
 import 'package:snitd/features/auth/application/sign_in_service.dart';
 import 'package:snitd/features/auth/data/auth_repository.dart';
 import 'package:snitd/features/auth/domain/account_status.dart';
@@ -134,6 +135,17 @@ class _RecordingPrefsRepository implements NotificationPrefsRepository {
       timeZoneWrites.add((ownerId, timeZone));
 }
 
+class _FakeDeletion implements AccountDeletionService {
+  int calls = 0;
+  Object? error;
+
+  @override
+  Future<void> deleteAccount() async {
+    calls++;
+    if (error != null) throw error!;
+  }
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 Future<ProviderScope> _buildScope({
@@ -181,6 +193,68 @@ void main() {
       expect(fake.linkedEmail, 'test@example.com');
     },
   );
+
+  for (final guest in [true, false]) {
+    final cta = guest
+        ? AppStrings.clean.deleteGuestCta
+        : AppStrings.clean.deleteAccountCta;
+
+    Future<_FakeDeletion> open(WidgetTester tester, {Object? error}) async {
+      final deletion = _FakeDeletion()..error = error;
+      await _buildScope(
+        tester: tester,
+        fake: _FakeAuthRepository(),
+        status: AccountStatus(
+          signedIn: true,
+          isAnonymous: guest,
+          email: guest ? null : 'a@b.co',
+        ),
+        extraOverrides: [
+          accountDeletionServiceProvider.overrideWithValue(deletion),
+        ],
+      );
+      // Below the fold for guests, and the list builds lazily.
+      await tester.scrollUntilVisible(
+        find.text(cta),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(cta));
+      await tester.pumpAndSettle();
+      return deletion;
+    }
+
+    testWidgets('delete asks first, then deletes (guest: $guest)', (
+      tester,
+    ) async {
+      final deletion = await open(tester);
+      expect(deletion.calls, 0);
+      await tester.tap(find.text(AppStrings.clean.deleteConfirmCta));
+      await tester.pumpAndSettle();
+      expect(deletion.calls, 1);
+      expect(find.text(AppStrings.clean.deleteDone), findsOneWidget);
+    });
+
+    testWidgets('cancelling delete does nothing (guest: $guest)', (
+      tester,
+    ) async {
+      final deletion = await open(tester);
+      await tester.tap(find.text(AppStrings.clean.cancel));
+      await tester.pumpAndSettle();
+      expect(deletion.calls, 0);
+    });
+
+    testWidgets('a failed delete never claims success (guest: $guest)', (
+      tester,
+    ) async {
+      await open(tester, error: Exception('offline'));
+      await tester.tap(find.text(AppStrings.clean.deleteConfirmCta));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.clean.deleteFailed), findsOneWidget);
+      expect(find.text(AppStrings.clean.deleteDone), findsNothing);
+    });
+  }
 
   testWidgets('tapping Continue with Google links and confirms', (
     tester,
