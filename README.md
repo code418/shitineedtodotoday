@@ -28,22 +28,17 @@ The goal is simple: make recurring tasks easier to cope with.
 
 ## Where it's heading
 
-This repository is the **starting foundation** of the app. The groundwork is in
-place; the day-to-day features are being built next. Some of what's planned:
+The app is feature-complete for its first Android release: daily checklist,
+forgiving rescheduling, gentle reminders, insights, a home-screen widget and
+optional accounts. A smartwatch companion comes later.
 
-- Creating tasks and ticking them off your daily list
-- Smartly spreading work so no single day feels overwhelming
-- Gentle reminders
-- Categories (e.g. by room), ready-made routines, and shared household lists
-- A home-screen widget and a smartwatch (WearOS) companion
-
-See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full plan.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full plan and
+[`docs/RELEASE.md`](docs/RELEASE.md) for how it ships.
 
 ## For developers
 
 This is a [Flutter](https://flutter.dev) app with a
-[Firebase](https://firebase.google.com) backend, currently at an early
-**scaffold** stage (a buildable skeleton — the main features are stubbed).
+[Firebase](https://firebase.google.com) backend.
 
 Quick start:
 

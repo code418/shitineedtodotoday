@@ -20,7 +20,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.3
+          flutter-version: 3.47.9
           cache: true
 
       - run: flutter --version
@@ -42,6 +42,29 @@ jobs:
       - run: flutter build apk --debug
       # Web rides along as a quick secondary smoke build.
       - run: flutter build web --release
+
+  # Release-only problems (R8 shrinking, manifest merging) don't show up in a
+  # debug build. Unsigned: the upload key never goes near CI.
+  android-release:
+    name: Android release bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Provide a placeholder google-services.json
+        run: cp tool/ci_google_services_placeholder.json android/app/google-services.json
+      - run: flutter build appbundle --release
+      - name: Check the merged manifest
+        run: tool/check_release_manifest.sh
 
   functions:
     name: Cloud Functions (build)

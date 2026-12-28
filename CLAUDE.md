@@ -140,6 +140,25 @@ The remaining milestone is **P6**'s WearOS companion (and later iOS widgets)
 contrast on every screen, both themes, plus a 200% text-scale walk): add new
 screens and sheets to it.
 
+### Release, privacy and deletion
+
+- **Releasing:** `docs/RELEASE.md`. Build with `tool/build_release.sh`. Without
+  `android/key.properties` a release is left unsigned, never debug-signed.
+  `tool/check_release_manifest.sh` (also in CI) fails if a plugin merges the
+  advertising ID back in. Play copy and form answers are in `docs/store/`.
+- **Deletion:** `AccountDeletionService` → the `deleteAccount` callable
+  (`functions/src/account.ts`), for guests and accounts. New per-user data must
+  live under `users/{uid}` or it won't be deleted.
+- **Analytics is opt-in** (`core/analytics/`): off in the manifest, and events
+  have no parameters by design. A new kind of data collected means updating
+  `hosting/privacy.html` and the Data safety form.
+- **Handled errors** go through `reportHandledError`, which sends non-fatals to
+  Crashlytics in release builds. Never put user content in the label.
+- **Notification permission** is asked by `NotificationPermission` (onboarding
+  done, or reminders switched on), not by push registration.
+- **Hosting** deploys to the `sintdt` site; the default site's URL contains the
+  project id, which must not appear anywhere public.
+
 ## Conventions
 
 - Single quotes, trailing commas, ordered imports (enforced by
@@ -192,7 +211,7 @@ Prerequisites: `npm i -g firebase-tools` and
 5. **Deploy** rules, indexes & functions — **indexes before functions**, or the
    reminder dispatcher's overdue scan fails until the index finishes building:
    ```bash
-   firebase deploy --only firestore:rules,firestore:indexes
+   firebase deploy --only firestore:rules,firestore:indexes,hosting
    cd functions && npm install && npm run deploy
    ```
    Index builds are asynchronous; check the console shows them *Enabled* before
