@@ -1,9 +1,12 @@
 import {initializeApp} from "firebase-admin/app";
+import {getAuth} from "firebase-admin/auth";
 import {getFirestore} from "firebase-admin/firestore";
 import {getMessaging} from "firebase-admin/messaging";
 import {logger, setGlobalOptions} from "firebase-functions/v2";
+import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 
+import {deleteAccountData} from "./account";
 import {
   claimDay,
   computeOutstanding,
@@ -193,3 +196,22 @@ export const sendDueReminders = onSchedule(
     );
   },
 );
+
+/**
+ * Permanently deletes the caller's account and everything stored for it.
+ *
+ * The uid comes only from the verified auth token, never from the request, so
+ * a caller can only ever delete themselves. Guests (anonymous users) can call
+ * it too: their data is theirs to erase.
+ */
+export const deleteAccount = onCall({timeoutSeconds: 120}, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  try {
+    await deleteAccountData(getFirestore(), getAuth(), uid);
+  } catch (error) {
+    logger.error("deleteAccount failed", error);
+    throw new HttpsError("internal", "Couldn't delete the account.");
+  }
+  return {deleted: true};
+});

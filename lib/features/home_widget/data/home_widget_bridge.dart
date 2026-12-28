@@ -18,6 +18,9 @@ abstract interface class HomeWidgetBridge {
   /// Stores [snapshotJson] and asks the widget to redraw from it.
   Future<void> publish(String snapshotJson);
 
+  /// Removes the stored snapshot; the widget falls back to "open the app".
+  Future<void> clear();
+
   /// The last published snapshot, or null.
   Future<String?> read();
 
@@ -39,6 +42,13 @@ class PluginHomeWidgetBridge implements HomeWidgetBridge {
   Future<void> publish(String snapshotJson) async {
     if (!_supported) return;
     await HomeWidget.saveWidgetData<String>(kWidgetSnapshotKey, snapshotJson);
+    await HomeWidget.updateWidget(qualifiedAndroidName: kTodayWidgetProvider);
+  }
+
+  @override
+  Future<void> clear() async {
+    if (!_supported) return;
+    await HomeWidget.saveWidgetData<String>(kWidgetSnapshotKey, null);
     await HomeWidget.updateWidget(qualifiedAndroidName: kTodayWidgetProvider);
   }
 

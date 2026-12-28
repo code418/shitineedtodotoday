@@ -25,6 +25,9 @@ class FakeBridge implements HomeWidgetBridge {
   }
 
   @override
+  Future<void> clear() async => stored = null;
+
+  @override
   Future<String?> read() async => stored;
 
   @override

@@ -136,6 +136,14 @@ class AppStrings {
     required this.signOut,
     required this.signOutConfirmTitle,
     required this.signOutConfirmBody,
+    required this.deleteAccountCta,
+    required this.deleteGuestCta,
+    required this.deleteConfirmTitle,
+    required this.deleteAccountConfirmBody,
+    required this.deleteGuestConfirmBody,
+    required this.deleteConfirmCta,
+    required this.deleteDone,
+    required this.deleteFailed,
     required this.signInTitle,
     required this.signInIntro,
     required this.signInCta,
@@ -351,6 +359,14 @@ class AppStrings {
   final String signOut;
   final String signOutConfirmTitle;
   final String signOutConfirmBody;
+  final String deleteAccountCta;
+  final String deleteGuestCta;
+  final String deleteConfirmTitle;
+  final String deleteAccountConfirmBody;
+  final String deleteGuestConfirmBody;
+  final String deleteConfirmCta;
+  final String deleteDone;
+  final String deleteFailed;
 
   // Sign in (to an existing account)
   final String signInTitle;
@@ -586,6 +602,20 @@ class AppStrings {
     signOutConfirmBody:
         'This device will start over with an empty list. Your tasks stay '
         'saved in your account — sign back in any time from You → Account.',
+    deleteAccountCta: 'Delete my account',
+    deleteGuestCta: 'Delete my data',
+    deleteConfirmTitle: 'Delete everything?',
+    deleteAccountConfirmBody:
+        'This permanently deletes your account, tasks and history on every '
+        "device. It can't be undone.",
+    deleteGuestConfirmBody:
+        'This permanently deletes your tasks and history from this device and '
+        "our servers. It can't be undone.",
+    deleteConfirmCta: 'Delete everything',
+    deleteDone: 'Deleted. This is a fresh start',
+    deleteFailed:
+        "We couldn't confirm that was deleted — check your connection and "
+        'try again',
     signInTitle: 'Sign in',
     signInIntro:
         "Welcome back. Anything you've added on this device as a guest "
@@ -790,6 +820,20 @@ class AppStrings {
     signOutConfirmBody:
         'This device starts over with an empty list. Your shit stays saved '
         'in your account — sign back in any time from You → Account.',
+    deleteAccountCta: 'Delete my account',
+    deleteGuestCta: 'Delete my data',
+    deleteConfirmTitle: 'Delete everything?',
+    deleteAccountConfirmBody:
+        'This permanently deletes your account and all your shit, on every '
+        "device. It can't be undone.",
+    deleteGuestConfirmBody:
+        'This permanently deletes all your shit from this device and our '
+        "servers. It can't be undone.",
+    deleteConfirmCta: 'Delete everything',
+    deleteDone: 'All gone. Fresh bloody start',
+    deleteFailed:
+        "We couldn't confirm that was deleted — check your connection and "
+        'try again',
     signInTitle: 'Sign in',
     signInIntro:
         "Welcome back. Any shit you've added on this device as a guest "

@@ -11,6 +11,7 @@ import '../../../features/settings/application/settings_providers.dart';
 import '../../notifications/application/device_registration.dart';
 import '../../notifications/application/push_registrar.dart';
 import '../../tasks/application/tasks_providers.dart';
+import '../application/account_deletion_service.dart';
 import '../application/sign_in_service.dart';
 import '../data/auth_repository.dart';
 import '../data/google_sign_in_service.dart';
@@ -242,6 +243,45 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
   }
 
+  Future<void> _deleteAccount({required bool guest}) async {
+    final strings = ref.read(appStringsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(strings.deleteConfirmTitle),
+        content: Text(
+          guest
+              ? strings.deleteGuestConfirmBody
+              : strings.deleteAccountConfirmBody,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(strings.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(strings.deleteConfirmCta),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _loading) return;
+    setState(() => _loading = true);
+    try {
+      await ref.read(accountDeletionServiceProvider).deleteAccount();
+      messenger.showSnackBar(SnackBar(content: Text(strings.deleteDone)));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(strings.deleteFailed)));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
@@ -378,6 +418,25 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               label: strings.signOut,
               variant: AppButtonVariant.ghost,
               onPressed: _loading ? null : _signOut,
+            ),
+          ],
+          // Guests too: their data is on our servers as well.
+          if (status.signedIn) ...[
+            const SizedBox(height: AppSpacing.x5),
+            Center(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: _loading
+                    ? null
+                    : () => _deleteAccount(guest: status.isAnonymous),
+                child: Text(
+                  status.isAnonymous
+                      ? strings.deleteGuestCta
+                      : strings.deleteAccountCta,
+                ),
+              ),
             ),
           ],
         ],
