@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/firebase/queued_write.dart';
 import '../../../core/util/firestore_decode.dart';
 import '../application/tasks_providers.dart';
 import '../domain/scheduling/task_occurrence.dart';
@@ -170,11 +171,11 @@ class FirestoreOccurrenceRepository implements OccurrenceRepository {
 
   @override
   Future<void> upsert(String ownerId, TaskOccurrence occurrence) =>
-      _ref(ownerId).doc(occurrence.id).set(occurrence.toJson());
+      queuedWrite(_ref(ownerId).doc(occurrence.id).set(occurrence.toJson()));
 
   @override
   Future<void> delete(String ownerId, String occurrenceId) =>
-      _ref(ownerId).doc(occurrenceId).delete();
+      queuedWrite(_ref(ownerId).doc(occurrenceId).delete());
 
   @override
   Future<void> deleteForTask(String ownerId, String taskId) async {
@@ -190,7 +191,7 @@ class FirestoreOccurrenceRepository implements OccurrenceRepository {
       for (final doc in docs.skip(i).take(_batchLimit)) {
         batch.delete(doc.reference);
       }
-      await batch.commit();
+      await queuedWrite(batch.commit());
     }
   }
 
