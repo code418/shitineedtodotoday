@@ -41,24 +41,27 @@ class FakePushTokenRepository implements PushTokenRepository {
 }
 
 void main() {
-  test('registers the current token and asks for permission', () async {
-    final messaging = FakePushMessaging('tok-1');
-    final repo = FakePushTokenRepository();
-    final registrar = PushRegistrar(
-      messaging: messaging,
-      tokens: repo,
-      platform: 'android',
-    );
+  test(
+    'registers the current token without prompting for permission',
+    () async {
+      final messaging = FakePushMessaging('tok-1');
+      final repo = FakePushTokenRepository();
+      final registrar = PushRegistrar(
+        messaging: messaging,
+        tokens: repo,
+        platform: 'android',
+      );
 
-    await registrar.registerFor('u1');
+      await registrar.registerFor('u1');
 
-    expect(messaging.permissionRequested, isTrue);
-    expect(repo.registered, hasLength(1));
-    expect(repo.registered.single.owner, 'u1');
-    expect(repo.registered.single.token, 'tok-1');
-    expect(repo.registered.single.platform, 'android');
-    await registrar.dispose();
-  });
+      expect(messaging.permissionRequested, isFalse);
+      expect(repo.registered, hasLength(1));
+      expect(repo.registered.single.owner, 'u1');
+      expect(repo.registered.single.token, 'tok-1');
+      expect(repo.registered.single.platform, 'android');
+      await registrar.dispose();
+    },
+  );
 
   test('skips registration when no token is available', () async {
     final messaging = FakePushMessaging(null);
@@ -71,7 +74,7 @@ void main() {
 
     await registrar.registerFor('u1');
 
-    expect(messaging.permissionRequested, isTrue);
+    expect(messaging.permissionRequested, isFalse);
     expect(repo.registered, isEmpty);
     await registrar.dispose();
   });

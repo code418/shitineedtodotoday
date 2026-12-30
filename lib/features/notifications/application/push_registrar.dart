@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/push_messaging.dart';
 import '../data/push_token_repository.dart';
 
-/// Coordinates FCM device-token registration: asks for permission, stores the
-/// current token for the owner, and keeps it fresh on rotation. Pure
+/// Coordinates FCM device-token registration: stores the current token for the
+/// owner, and keeps it fresh on rotation. Pure
 /// orchestration over the [PushMessaging] and [PushTokenRepository] seams, so
 /// it's testable without Firebase.
 class PushRegistrar {
@@ -27,10 +27,10 @@ class PushRegistrar {
   /// previous doc and [unregister] can remove exactly this device's token.
   String? _currentToken;
 
-  /// Request permission, store the current token (if any), and subscribe to
-  /// refreshes for [ownerId].
+  /// Store the current token (if any) and subscribe to refreshes for [ownerId].
+  /// Doesn't prompt: a token exists without the notification permission, which
+  /// is asked for separately (NotificationPermission).
   Future<void> registerFor(String ownerId) async {
-    await messaging.requestPermission();
     final token = await messaging.getToken();
     if (token != null) {
       await tokens.register(ownerId, token: token, platform: platform);

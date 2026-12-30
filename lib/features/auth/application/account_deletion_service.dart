@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/analytics/analytics_service.dart';
+import '../../../core/firebase/error_reporting.dart';
 import '../../../core/firebase/local_data_cache.dart';
 import '../../home_widget/data/home_widget_bridge.dart';
 import '../../notifications/application/device_registration.dart';
@@ -70,8 +70,8 @@ class AccountDeletionService {
   Future<void> _bestEffort(String what, Future<void> Function() step) async {
     try {
       await step();
-    } catch (error) {
-      debugPrint('$what failed: $error');
+    } catch (error, stackTrace) {
+      reportHandledError(what, error, stackTrace);
     }
   }
 }

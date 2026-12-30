@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snitd/core/design/widgets/app_switch.dart';
+import 'package:snitd/core/firebase/firebase_providers.dart';
 import 'package:snitd/core/strings/app_strings.dart';
 import 'package:snitd/features/notifications/data/notification_prefs_repository.dart';
+import 'package:snitd/features/notifications/data/push_messaging.dart';
 import 'package:snitd/features/notifications/domain/notification_prefs.dart';
 import 'package:snitd/features/notifications/presentation/reminders_screen.dart';
 import 'package:snitd/features/settings/application/settings_providers.dart';
 import 'package:snitd/features/tasks/application/tasks_providers.dart';
 import 'package:snitd/features/tasks/domain/scheduling/task_occurrence.dart';
+
+import '../../push_registrar_test.dart' show FakePushMessaging;
 
 // ── In-memory fake ───────────────────────────────────────────────────────────
 
@@ -108,6 +113,35 @@ void main() {
     expect(fakeRepo.saved, isNotNull);
     expect(fakeRepo.saved!.dailyNudgeEnabled, isFalse);
   });
+
+  for (final turningOn in [true, false]) {
+    testWidgets('asks for notification permission only when switched on '
+        '(turning on: $turningOn)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final messaging = FakePushMessaging('tok');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            firebaseReadyProvider.overrideWithValue(true),
+            pushMessagingProvider.overrideWithValue(messaging),
+            currentOwnerIdProvider.overrideWithValue('u1'),
+            notificationPrefsRepositoryProvider.overrideWithValue(
+              _FakeNotificationPrefsRepository()
+                ..current = NotificationPrefs(dailyNudgeEnabled: !turningOn),
+            ),
+            todayChecklistProvider.overrideWithValue(const <TaskOccurrence>[]),
+          ],
+          child: const MaterialApp(home: RemindersScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppSwitch).first);
+      await tester.pumpAndSettle();
+      expect(messaging.permissionRequested, turningOn);
+    });
+  }
 
   testWidgets('a failed pref write surfaces a gentle error', (tester) async {
     SharedPreferences.setMockInitialValues({});

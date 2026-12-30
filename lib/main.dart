@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'core/analytics/analytics_service.dart';
+import 'core/firebase/error_reporting.dart';
 import 'core/firebase/firebase_providers.dart';
 import 'core/firebase/firebase_setup.dart';
 import 'features/auth/data/auth_repository.dart';
@@ -39,7 +40,10 @@ Future<void> main() async {
       container
           .read(homeWidgetBridgeProvider)
           .registerTapHandler(onHomeWidgetTap)
-          .catchError((Object e) => debugPrint('Widget handler: $e')),
+          .catchError(
+            (Object e, StackTrace st) =>
+                reportHandledError('Widget tap handler', e, st),
+          ),
     );
   }
 
@@ -80,6 +84,6 @@ Future<void> _ensureSignedIn(ProviderContainer container) async {
     // wall-clock time. Best-effort; never blocks the app.
     await container.read(deviceRegistrationProvider).registerFor(user.uid);
   } catch (error, stackTrace) {
-    debugPrint('Anonymous sign-in failed: $error\n$stackTrace');
+    reportHandledError('Anonymous sign-in', error, stackTrace);
   }
 }
