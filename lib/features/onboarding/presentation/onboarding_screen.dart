@@ -73,13 +73,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (addSelected && svc != null) {
       final grouped = ref.read(starterSuggestionsByCategoryProvider);
       try {
-        for (final entry in grouped.entries) {
-          if (_selectedCategories.contains(entry.key)) {
-            for (final suggestion in entry.value) {
-              await svc.addFromSuggestion(suggestion);
-            }
-          }
-        }
+        // Together, not one by one: a full routine is 38 writes, which took
+        // several seconds in sequence with nothing on screen to show for it.
+        await Future.wait([
+          for (final entry in grouped.entries)
+            if (_selectedCategories.contains(entry.key))
+              for (final suggestion in entry.value)
+                svc.addFromSuggestion(suggestion),
+        ]);
       } catch (_) {
         // Seeding starter tasks failed (e.g. a write error). Don't trap the
         // user on onboarding — finish anyway; they can add tasks later.

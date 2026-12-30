@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/firebase/queued_write.dart';
 import '../../../core/util/firestore_decode.dart';
 import '../domain/task.dart';
 
@@ -67,11 +68,11 @@ class FirestoreTaskRepository implements TaskRepository {
 
   @override
   Future<void> upsert(Task task) =>
-      _tasksRef(task.ownerId).doc(task.id).set(task.toJson());
+      queuedWrite(_tasksRef(task.ownerId).doc(task.id).set(task.toJson()));
 
   @override
   Future<void> delete(String ownerId, String taskId) =>
-      _tasksRef(ownerId).doc(taskId).delete();
+      queuedWrite(_tasksRef(ownerId).doc(taskId).delete());
 
   @override
   String newId(String ownerId) => _tasksRef(ownerId).doc().id;

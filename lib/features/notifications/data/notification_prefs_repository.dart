@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/firebase/queued_write.dart';
 import '../domain/notification_prefs.dart';
 
 /// Reads and writes the owner's [NotificationPrefs].
@@ -47,11 +48,12 @@ class FirestoreNotificationPrefsRepository
 
   @override
   Future<void> save(String ownerId, NotificationPrefs prefs) =>
-      _ref(ownerId).set(prefs.toJson());
+      queuedWrite(_ref(ownerId).set(prefs.toJson()));
 
   @override
-  Future<void> saveTimeZone(String ownerId, String timeZone) =>
-      _ref(ownerId).set({'timeZone': timeZone}, SetOptions(merge: true));
+  Future<void> saveTimeZone(String ownerId, String timeZone) => queuedWrite(
+    _ref(ownerId).set({'timeZone': timeZone}, SetOptions(merge: true)),
+  );
 }
 
 final notificationPrefsRepositoryProvider =

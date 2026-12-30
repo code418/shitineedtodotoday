@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/firebase/queued_write.dart';
 import '../domain/household.dart';
 
 /// Reads and writes the owner's [Household] document.
@@ -35,7 +36,7 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
 
   @override
   Future<void> save(String ownerId, Household household) =>
-      _ref(ownerId).set(household.toJson());
+      queuedWrite(_ref(ownerId).set(household.toJson()));
 }
 
 final householdRepositoryProvider = Provider<HouseholdRepository>(

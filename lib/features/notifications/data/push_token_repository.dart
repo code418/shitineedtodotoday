@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/firebase/queued_write.dart';
 
 /// Stores the device's FCM registration token(s) for an owner so the scheduled
 /// reminder Cloud Function knows where to push.
@@ -33,12 +34,16 @@ class FirestorePushTokenRepository implements PushTokenRepository {
     String ownerId, {
     required String token,
     required String platform,
-  }) => _ref(ownerId).doc(token).set({
-    'token': token,
-    'platform': platform,
-    'updatedAt': FieldValue.serverTimestamp(),
-  }, SetOptions(merge: true));
+  }) => queuedWrite(
+    _ref(ownerId).doc(token).set({
+      'token': token,
+      'platform': platform,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true)),
+  );
 
+  // Waits for the server on purpose: SignInService must know the token is gone
+  // before it switches accounts.
   @override
   Future<void> remove(String ownerId, String token) =>
       _ref(ownerId).doc(token).delete();

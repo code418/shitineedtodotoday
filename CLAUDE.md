@@ -165,6 +165,8 @@ screens and sheets to it.
   `analysis_options.yaml`). Run `dart format .` before committing.
 - New `TODO`s for deferred work use `// TODO(upcoming): ...` and should point at
   the relevant roadmap phase.
+- Firestore writes go through `queuedWrite` (`core/firebase/`). A bare
+  `await ref.set(...)` never completes offline and hangs the UI.
 - Keep Firebase reads behind the providers in `core/firebase/`; only read them
   when `firebaseReadyProvider` is true (accessing a Firebase singleton before
   `Firebase.initializeApp` throws).
