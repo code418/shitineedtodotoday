@@ -26,7 +26,7 @@ const _outDir = 'build/app_icon';
 /// transparent field, using the exact coordinates/colours of [AppBrandMark]
 /// (which already sit inside the adaptive safe zone), so no tile is baked in —
 /// the blue gradient is supplied by the adaptive background instead.
-class _ForegroundPainter extends CustomPainter {
+class BrandForegroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 96.0;
@@ -94,7 +94,7 @@ void main() {
     await _export(tester, const AppBrandMark(size: 1024), 'icon_full.png');
     await _export(
       tester,
-      CustomPaint(painter: _ForegroundPainter()),
+      CustomPaint(painter: BrandForegroundPainter()),
       'icon_foreground.png',
     );
   });

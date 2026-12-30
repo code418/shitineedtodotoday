@@ -10,7 +10,11 @@
     <uses-permission
         android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION"
         tools:node="remove" />
+    <!-- No Android backup: restoring "onboarding done" onto a new device without
+         the guest account behind it would show an empty, confusing app. Synced
+         data comes back by signing in. -->
     <application
+        android:allowBackup="false"
         android:label="Stuff To Do"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
