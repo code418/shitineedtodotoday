@@ -5,6 +5,11 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "error: $1" >&2; exit 1; }
 
+# Release with the Flutter that CI tested. Newer ones can need other build tools.
+pinned=$(sed -nE 's/^ *flutter-version: *//p' .github/workflows/ci.yml | sort -u)
+actual=$(flutter --version --machine | python3 -c 'import json, sys; print(json.load(sys.stdin)["frameworkVersion"])')
+[[ "$actual" == "$pinned" ]] || fail "this is Flutter $actual but CI tests with $pinned. Put a $pinned checkout first on PATH (docs/RELEASE.md)."
+
 [[ -f android/key.properties ]] || fail "android/key.properties is missing (docs/RELEASE.md, 'Upload key')."
 [[ -f android/app/google-services.json ]] || fail "android/app/google-services.json is missing."
 

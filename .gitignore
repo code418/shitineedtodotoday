@@ -72,3 +72,6 @@ firestore-debug.*.log
 .vscode
 # Claude Code harness worktrees (not part of the project)
 .claude/worktrees/
+
+# Firebase CLI deploy cache
+.firebase/
