@@ -18,8 +18,8 @@ abstract interface class Scheduler {
     required DateTime today,
     List<TaskOccurrence> existing,
 
-    /// When true, open occurrences left on past days are carried forward onto
-    /// [today] (the forgiving reschedule). Used when building the real today;
+    /// When true, chores missed on past days are carried forward onto [today]
+    /// (the forgiving reschedule) until they're done, skipped or next due. Used when building the real today;
     /// the week agenda leaves past days in place.
     bool carryOverdue,
   });

@@ -204,6 +204,7 @@ export interface OccurrenceRow {
   taskId?: unknown;
   status?: unknown;
   scheduledDate?: unknown;
+  originalDate?: unknown;
 }
 
 /** The `yyyy-MM-dd` a row is scheduled on, or null if it isn't a usable date. */
@@ -212,8 +213,13 @@ function rowDay(row: OccurrenceRow): string | null {
   // Everything else that reads Firestore here salvages bad docs the same way
   // (see the Dart `firestore_decode.dart`), and `.slice` on a non-string would
   // take out this user's whole nudge.
-  if (typeof row.scheduledDate !== "string") return null;
-  const day = row.scheduledDate.slice(0, 10);
+  return dayPrefix(row.scheduledDate);
+}
+
+/** The `yyyy-MM-dd` at the start of a persisted ISO date, or null. */
+export function dayPrefix(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const day = value.slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
@@ -240,7 +246,7 @@ function liveTaskId(
  * The task ids the client's checklist would show as still needing attention on
  * [today]. Empty means "genuinely nothing to nudge about".
  *
- * The three sources mirror `buildToday`'s three steps:
+ * The sources mirror `buildToday`'s steps:
  *  1. an open occurrence already dated today;
  *  2. an open occurrence left on an earlier day, carried forward — but only if
  *     the task has no occurrence dated today at all, which is the client's
@@ -248,7 +254,9 @@ function liveTaskId(
  *     ticked off today would still nudge, while the checklist showed nothing;
  *  3. a task due today that hasn't been materialised yet. Deduped by occurrence
  *     *id*, not by date — an occurrence dragged to a future day keeps the id it
- *     was generated under, and the client won't regenerate it.
+ *     was generated under, and the client won't regenerate it;
+ *  4. a task whose latest due day passed with nobody touching it (see
+ *     `missedTaskIds`). It has no row at all, so the scan in 2 can't find it.
  *
  * Tasks that are inactive or no longer exist are dropped throughout, matching
  * `todayChecklistProvider`, so a half-failed cascade-delete can't nudge forever.
@@ -263,6 +271,8 @@ export function outstandingTaskIds(args: {
   /** Active task ids whose `{taskId}_{today}` document already exists. */
   materialisedTaskIds: ReadonlySet<string>;
   activeTaskIds: ReadonlySet<string>;
+  /** Active task ids carried from an untouched due day — `missedTaskIds`. */
+  missedTaskIds?: string[];
   today: Date;
 }): Set<string> {
   const todayIso = isoDay(args.today);
@@ -295,7 +305,49 @@ export function outstandingTaskIds(args: {
     outstanding.add(taskId);
   }
 
+  for (const taskId of args.missedTaskIds ?? []) {
+    if (!args.activeTaskIds.has(taskId)) continue;
+    if (claimedToday.has(taskId)) continue;
+    outstanding.add(taskId);
+  }
+
   return outstanding;
+}
+
+/** A task not due today, with the latest day it was due. */
+export interface MissedCandidate {
+  taskId: string;
+  due: Date;
+}
+
+/**
+ * Which [candidates] were missed outright: nobody touched that day's occurrence
+ * and no other row stands in for it. [rows] are the user's occurrences dated on
+ * or after the earliest candidate day; [touchedTaskIds] are tasks whose
+ * `{taskId}_{due}` document exists. Mirrors step 3 of the Dart `buildToday`.
+ */
+export function missedTaskIds(args: {
+  candidates: MissedCandidate[];
+  touchedTaskIds: ReadonlySet<string>;
+  rows: OccurrenceRow[];
+  today: Date;
+}): string[] {
+  const todayIso = isoDay(args.today);
+  return args.candidates
+    .filter(({taskId, due}) => {
+      if (args.touchedTaskIds.has(taskId)) return false;
+      const dueIso = isoDay(due);
+      return !args.rows.some((row) => {
+        if (row.taskId !== taskId) return false;
+        const scheduled = rowDay(row);
+        if (scheduled === null || scheduled < dueIso) return false;
+        if (scheduled <= todayIso) return true;
+        // Planned for later: an older slip counts, but a later cycle that was
+        // merely dragged about doesn't.
+        return (dayPrefix(row.originalDate) ?? scheduled) <= todayIso;
+      });
+    })
+    .map((c) => c.taskId);
 }
 
 /** Minutes since local midnight for [date] rendered in [timeZone]. */
@@ -482,4 +534,73 @@ export function occursOn(rec: RecurrenceJson, day: Date): boolean {
     }
   }
   return false;
+}
+
+// ── Due days ──────────────────────────────────────────────────────────────────
+// Mirrors `_isDue` / `_lastDueBefore` in the Dart `ForgivingScheduler`.
+
+/** A task's schedule: its recurrence plus when that schedule began. */
+export interface TaskSchedule {
+  recurrence: RecurrenceJson;
+  /** The task's persisted `createdAt` (local ISO-8601 string). */
+  createdAt?: unknown;
+  /** When its recurrence was last changed, if ever. */
+  recurrenceSince?: unknown;
+}
+
+/** `yyyy-MM-dd` the schedule began, or null if `createdAt` is unusable. */
+function scheduleStart(task: TaskSchedule): string | null {
+  const created = dayPrefix(task.createdAt);
+  if (created === null) return null;
+  const changed = dayPrefix(task.recurrenceSince);
+  return changed !== null && changed > created ? changed : created;
+}
+
+/** Flexible tasks start at once, except a seasonal one added out of season. */
+function startsOnDayAdded(rec: RecurrenceJson, day: Date): boolean {
+  if (rec.runtimeType === "strict") return false;
+  if (!rec.season) return true;
+  const months: Record<string, number[]> = {
+    spring: [3, 4, 5],
+    summer: [6, 7, 8],
+    autumn: [9, 10, 11],
+    winter: [12, 1, 2],
+  };
+  return (months[rec.season] ?? []).includes(day.getUTCMonth() + 1);
+}
+
+/**
+ * Whether [task] is due on [day]: its recurrence lands there, or it's a
+ * flexible task on the day it was added. Never before its schedule began.
+ */
+export function isDue(task: TaskSchedule, day: Date): boolean {
+  const iso = isoDay(day);
+  const since = scheduleStart(task);
+  if (since !== null && iso < since) return false;
+  if (occursOn(task.recurrence, day)) return true;
+  return (
+    iso === dayPrefix(task.createdAt) && startsOnDayAdded(task.recurrence, day)
+  );
+}
+
+/**
+ * The latest day before [day] that [task] was due, or null. Looks back a year,
+ * which covers every repeating pattern; a one-off has just the one day.
+ */
+export function lastDueBefore(task: TaskSchedule, day: Date): Date | null {
+  const since = scheduleStart(task);
+  // The client can't show a task it can't decode, so don't nudge for one.
+  if (since === null) return null;
+  if (task.recurrence.runtimeType === "strict" && task.recurrence.exactDate) {
+    const iso = dayPrefix(task.recurrence.exactDate);
+    return iso !== null && iso >= since && iso < isoDay(day)
+      ? new Date(`${iso}T00:00:00.000Z`)
+      : null;
+  }
+  let cursor = addUtcDays(day, -1);
+  for (let i = 0; i < 366 && isoDay(cursor) >= since; i++) {
+    if (isDue(task, cursor)) return cursor;
+    cursor = addUtcDays(cursor, -1);
+  }
+  return null;
 }

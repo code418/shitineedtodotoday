@@ -73,14 +73,20 @@ class TaskService {
     Task? previous,
     Iterable<TaskOccurrence> history = const [],
   }) async {
-    if (previous != null && previous.recurrence != task.recurrence) {
+    final ts = now();
+    final rescheduled =
+        previous != null && previous.recurrence != task.recurrence;
+    if (rescheduled) {
       for (final o in history) {
         if (o.taskId == task.id && o.isOpen) {
           await occurrences.delete(ownerId, o.id);
         }
       }
     }
-    final updated = task.copyWith(updatedAt: now());
+    final updated = task.copyWith(
+      updatedAt: ts,
+      recurrenceSince: rescheduled ? ts : task.recurrenceSince,
+    );
     await repository.upsert(updated);
     return updated;
   }

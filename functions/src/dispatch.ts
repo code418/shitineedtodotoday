@@ -11,26 +11,27 @@
 import {
   NotificationPrefs,
   OPEN_OCCURRENCE_STATUSES,
-  RecurrenceJson,
+  TaskSchedule,
   addUtcDays,
   claimExpiry,
   dayStartBound,
   isAlreadyExistsError,
+  isDue,
+  lastDueBefore,
   localDateOnly,
   minuteOfDayInZone,
+  missedTaskIds,
   nudgeTimingAllows,
   occurrenceIdFor,
-  occursOn,
   outstandingTaskIds,
   prefsFromDoc,
   reminderClaimId,
   resolveZone,
 } from "./reminder";
 
-/** An active task as the dispatcher needs it: its id and recurrence. */
-export interface ActiveTask {
+/** An active task as the dispatcher needs it: its id and schedule. */
+export interface ActiveTask extends TaskSchedule {
   id: string;
-  recurrence: RecurrenceJson;
 }
 
 /** A user whose nudge is due this tick, with what evaluating it needs. */
@@ -75,7 +76,9 @@ export async function loadDueUser(
     todayLocal: localDateOnly(now, zone),
     activeTasks: tasksSnap.docs.map((t) => ({
       id: t.id,
-      recurrence: (t.get("recurrence") ?? {}) as RecurrenceJson,
+      recurrence: (t.get("recurrence") ?? {}) as TaskSchedule["recurrence"],
+      createdAt: t.get("createdAt"),
+      recurrenceSince: t.get("recurrenceSince"),
     })),
   };
 }
@@ -89,11 +92,15 @@ export async function loadDueUser(
  */
 export const OVERDUE_SCAN_LIMIT = 200;
 
+/** Upper bound on the rows read to rule out missed days, newest first. */
+export const MISSED_SCAN_LIMIT = 500;
+
 /**
  * The task ids the client's checklist would show as outstanding for [uid] on
- * [todayLocal], read from Firestore. Combines the three sources
- * `outstandingTaskIds` models: this cycle's materialised occurrences (by id),
- * everything dated today, and open work carried forward from earlier days.
+ * [todayLocal], read from Firestore. Combines the sources `outstandingTaskIds`
+ * models: this cycle's materialised occurrences (by id), everything dated
+ * today, open work carried forward from earlier days, and due days that went by
+ * untouched.
  */
 export async function computeOutstanding(
   db: FirebaseFirestore.Firestore,
@@ -102,14 +109,20 @@ export async function computeOutstanding(
   activeTasks: ActiveTask[],
   onCapHit?: (limit: number) => void,
 ): Promise<Set<string>> {
-  // Tasks whose recurrence actually lands on today — weekly tasks should not
-  // fire every day.
-  const tasksToday = activeTasks.filter((t) =>
-    occursOn(t.recurrence ?? {}, todayLocal),
+  // Tasks actually due today — weekly tasks should not fire every day. The rest
+  // may still have been missed on their last due day.
+  const tasksToday = activeTasks.filter((t) => isDue(t, todayLocal));
+  const candidates = activeTasks.flatMap((t) => {
+    const due = isDue(t, todayLocal) ? null : lastDueBefore(t, todayLocal);
+    return due === null ? [] : [{taskId: t.id, due}];
+  });
+  const earliest = candidates.reduce<Date | null>(
+    (min, c) => (min === null || c.due < min ? c.due : min),
+    null,
   );
 
   const occurrences = db.collection(`users/${uid}/occurrences`);
-  const [cycleSnaps, todaySnap, pastSnap] = await Promise.all([
+  const [cycleSnaps, todaySnap, pastSnap, missedSnaps, sinceSnap] = await Promise.all([
     // Has this cycle's occurrence been created at all? Looked up by
     // deterministic id (index-free GET), because the client dedupes fresh
     // materialisation by id too — an occurrence dragged to another day keeps
@@ -134,6 +147,19 @@ export async function computeOutstanding(
       .where("scheduledDate", "<", dayStartBound(todayLocal))
       .limit(OVERDUE_SCAN_LIMIT)
       .get(),
+    // Did anyone touch the last due day? By id, like the lookup above.
+    Promise.all(
+      candidates.map((c) => occurrences.doc(occurrenceIdFor(c.taskId, c.due)).get()),
+    ),
+    // Rows since the earliest of those days: an older slip done since then, or
+    // still planned, stands in for the missed one.
+    earliest === null
+      ? null
+      : occurrences
+        .where("scheduledDate", ">=", dayStartBound(earliest))
+        .orderBy("scheduledDate", "desc")
+        .limit(MISSED_SCAN_LIMIT)
+        .get(),
   ]);
 
   if (pastSnap.size === OVERDUE_SCAN_LIMIT) onCapHit?.(OVERDUE_SCAN_LIMIT);
@@ -142,6 +168,7 @@ export async function computeOutstanding(
     taskId: d.get("taskId"),
     status: d.get("status"),
     scheduledDate: d.get("scheduledDate"),
+    originalDate: d.get("originalDate"),
   });
   return outstandingTaskIds({
     todayRows: todaySnap.docs.map(row),
@@ -153,6 +180,14 @@ export async function computeOutstanding(
       tasksToday.filter((_, i) => cycleSnaps[i].exists).map((t) => t.id),
     ),
     activeTaskIds: new Set(activeTasks.map((t) => t.id)),
+    missedTaskIds: missedTaskIds({
+      candidates,
+      touchedTaskIds: new Set(
+        candidates.filter((_, i) => missedSnaps[i].exists).map((c) => c.taskId),
+      ),
+      rows: sinceSnap?.docs.map(row) ?? [],
+      today: todayLocal,
+    }),
     today: todayLocal,
   });
 }

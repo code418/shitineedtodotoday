@@ -448,6 +448,152 @@ void main() {
     });
   });
 
+  group('buildToday — chores nobody touched', () {
+    // Monday 29 June .. Sunday 5 July 2026.
+    DateTime d(int month, int day) => DateTime(2026, month, day);
+    List<TaskOccurrence> build(
+      Task task,
+      DateTime today, [
+      List<TaskOccurrence> existing = const [],
+    ]) => scheduler.buildToday(
+      tasks: [task],
+      today: today,
+      existing: existing,
+      carryOverdue: true,
+    );
+    TaskOccurrence row(
+      DateTime cycle, {
+      DateTime? on,
+      OccurrenceStatus status = OccurrenceStatus.done,
+    }) => TaskOccurrence(
+      id: occurrenceId('t1', cycle),
+      taskId: 't1',
+      scheduledDate: on ?? cycle,
+      originalDate: cycle,
+      status: status,
+    );
+    final mondays = _task(const Recurrence.strict(weekdays: [DateTime.monday]));
+
+    test('a missed Monday stays on the list until it is next due', () {
+      for (final day in [d(6, 30), d(7, 3), d(7, 5)]) {
+        final occ = build(mondays, day).single;
+        expect(occ.id, 't1_2026-06-29');
+        expect(occ.scheduledDate, day);
+        expect(occ.originalDate, monday);
+        expect(occ.status, OccurrenceStatus.rescheduled);
+        expect(occ.windowEnd, d(7, 5), reason: 'the day before next due');
+      }
+      final next = build(mondays, d(7, 6)).single;
+      expect(next.id, 't1_2026-07-06');
+      expect(next.status, OccurrenceStatus.pending);
+    });
+
+    test('a month of misses is still one row', () {
+      expect(build(mondays, d(7, 31)).single.id, 't1_2026-07-27');
+    });
+
+    test('the agenda leaves it on its own day', () {
+      expect(scheduler.buildToday(tasks: [mondays], today: tuesday), isEmpty);
+    });
+
+    test('done or skipped, on the day or later, it does not come back', () {
+      expect(build(mondays, wednesday, [row(monday)]), isEmpty);
+      expect(
+        build(mondays, wednesday, [
+          row(monday, on: tuesday, status: OccurrenceStatus.skipped),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('doing an older slip on the due day settles that day too', () {
+      expect(build(mondays, tuesday, [row(d(6, 22), on: monday)]), isEmpty);
+    });
+
+    test('an older slip planned for later stands in for it', () {
+      final planned = row(
+        d(6, 22),
+        on: d(7, 3),
+        status: OccurrenceStatus.rescheduled,
+      );
+      expect(build(mondays, tuesday, [planned]), isEmpty);
+    });
+
+    test('dragging next week about does not hide this week’s miss', () {
+      final dragged = row(
+        d(7, 6),
+        on: d(7, 8),
+        status: OccurrenceStatus.rescheduled,
+      );
+      expect(build(mondays, tuesday, [dragged]).single.id, 't1_2026-06-29');
+    });
+
+    test('a missed one-off waits until it is dealt with', () {
+      final once = _task(Recurrence.strict(exactDate: monday));
+      final occ = build(once, d(12, 1)).single;
+      expect(occ.originalDate, monday);
+      expect(occ.windowEnd, isNull);
+    });
+
+    test('a daily chore never doubles up', () {
+      final daily = _task(
+        const Recurrence.flexible(period: FrequencyPeriod.day),
+      );
+      expect(build(daily, wednesday), hasLength(1));
+    });
+
+    test('nothing is missed before the chore existed', () {
+      final added = mondays.copyWith(createdAt: DateTime(2026, 6, 30, 9));
+      expect(build(added, wednesday), isEmpty);
+      expect(
+        scheduler.buildToday(tasks: [added], today: monday),
+        isEmpty,
+        reason: 'nor does the agenda show it on that Monday',
+      );
+    });
+
+    test('nothing is missed before its schedule was changed', () {
+      final edited = mondays.copyWith(
+        recurrenceSince: DateTime(2026, 6, 30, 9),
+      );
+      expect(build(edited, wednesday), isEmpty);
+      expect(build(edited, d(7, 7)).single.id, 't1_2026-07-06');
+    });
+
+    test('a new flexible chore starts the day it is added, then settles', () {
+      final weekly = _task(
+        const Recurrence.flexible(),
+      ).copyWith(createdAt: DateTime(2026, 7, 1, 14));
+      final first = build(weekly, wednesday).single;
+      expect(first.id, 't1_2026-07-01');
+      expect(first.status, OccurrenceStatus.pending);
+      expect(first.windowEnd, d(7, 5));
+      expect(build(weekly, d(7, 2)).single.id, 't1_2026-07-01');
+      expect(build(weekly, d(7, 2), [row(wednesday)]), isEmpty);
+      expect(build(weekly, d(7, 6)).single.id, 't1_2026-07-06');
+    });
+
+    test('a new fixed-day chore waits for its day', () {
+      final added = mondays.copyWith(createdAt: wednesday);
+      expect(build(added, wednesday), isEmpty);
+    });
+
+    test('a seasonal chore starts at once only in season', () {
+      Task seasonal(Season season, DateTime created) => _task(
+        Recurrence.flexible(season: season, period: FrequencyPeriod.year),
+      ).copyWith(createdAt: created);
+      expect(
+        build(seasonal(Season.summer, wednesday), wednesday),
+        hasLength(1),
+      );
+      expect(build(seasonal(Season.winter, wednesday), wednesday), isEmpty);
+      final january = DateTime(2027, 1, 10);
+      final winter = build(seasonal(Season.winter, january), january).single;
+      expect(winter.windowStart, d(12, 1));
+      expect(winter.windowEnd, DateTime(2027, 2, 28));
+    });
+  });
+
   group('addDays', () {
     test('adds and subtracts calendar days at local midnight', () {
       expect(addDays(DateTime(2026, 6, 29), 1), DateTime(2026, 6, 30));

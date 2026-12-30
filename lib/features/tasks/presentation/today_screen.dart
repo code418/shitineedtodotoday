@@ -104,14 +104,9 @@ class TodayScreen extends ConsumerWidget {
                               onPressed: () async {
                                 final svc = ref.read(occurrenceServiceProvider);
                                 if (svc == null) return;
-                                // Pass the whole week's open occurrences so the
-                                // rebalancer knows about existing load on future
-                                // days and doesn't over-fill them.
-                                final week = ref.read(weekAgendaProvider);
-                                final open = [
-                                  for (final d in week)
-                                    ...d.occurrences.where((o) => o.isOpen),
-                                ];
+                                final open = ref.read(
+                                  spreadableOccurrencesProvider,
+                                );
                                 try {
                                   await svc.rebalanceOpen(
                                     open: open,

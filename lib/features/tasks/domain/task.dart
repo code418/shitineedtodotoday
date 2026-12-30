@@ -45,6 +45,11 @@ abstract class Task with _$Task {
     String? reminderTimeOfDay,
     @Default(true) bool isActive,
     required DateTime createdAt,
+
+    /// When [recurrence] was last changed, or null if it never has been. The
+    /// schedule has no due days before this (or before [createdAt]), so an edit
+    /// can't make a chore look missed on a day it was never planned for.
+    DateTime? recurrenceSince,
     required DateTime updatedAt,
   }) = _Task;
 

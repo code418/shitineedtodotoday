@@ -54,6 +54,36 @@ void main() {
   });
 
   group('rebalance', () {
+    test('spreads a missed fixed-day chore, but not past its next due day', () {
+      // Missed on Monday, carried to Friday, next due the following Monday.
+      final friday = DateTime(2026, 7, 3);
+      final missed = [
+        for (final id in ['a', 'b', 'c', 'd'])
+          _occ(id, on: friday).copyWith(
+            originalDate: monday,
+            status: OccurrenceStatus.rescheduled,
+          ),
+      ];
+      final tasks = [
+        for (final o in missed)
+          _task(
+            o.taskId,
+            minutes: 40,
+            recurrence: const Recurrence.strict(weekdays: [DateTime.monday]),
+          ),
+      ];
+      final result = rebalance(
+        occurrences: missed,
+        tasks: tasks,
+        from: friday,
+        horizonDays: 7,
+        dailyBudgetMinutes: 45,
+      );
+      final days = [for (final o in result) o.scheduledDate.day]..sort();
+      expect(days, [3, 3, 4, 5], reason: 'Friday to Sunday, then doubling up');
+      expect(result.every((o) => o.originalDate == monday), isTrue);
+    });
+
     test('packs flexible tasks day-by-day up to the budget', () {
       final tasks = [
         _task('a', minutes: 30),

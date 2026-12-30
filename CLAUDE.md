@@ -32,8 +32,8 @@ done; WearOS remains).
   no on-device local notifications. The dispatcher must agree with what the
   Today screen actually shows, in *both* directions: staying silent on visible
   work and nudging for work the checklist hides are equally wrong. That rule
-  lives in `outstandingTaskIds` (`functions/src/reminder.ts`), which mirrors all
-  three steps of `ForgivingScheduler.buildToday` — change one, change the other.
+  lives in `outstandingTaskIds` (`functions/src/reminder.ts`), which mirrors
+  every step of `ForgivingScheduler.buildToday` — change one, change the other.
   The tick is at-least-once, so a send claims `users/{uid}/reminderLog/{day}`
   with `create()` first (TTL-expired; see `firestore.indexes.json`). Each user
   is evaluated in **their own IANA time zone** (captured from the device into
@@ -130,6 +130,10 @@ P1–P5 are live:
   `schedulerProvider`; swap implementations there and nothing else changes.
 - `todayChecklistProvider` (`tasks_providers.dart`) builds the checklist from the
   owner's tasks + persisted occurrences, carrying overdue work forward.
+  Occurrences are persisted only once acted on, so a missed chore is *derived*
+  from its latest due day; it stays until done, skipped or next due. A new
+  flexible task is also due the day it's added. `Task.recurrenceSince` stops a
+  schedule edit from inventing missed days.
 - `Task`/`TaskOccurrence` persist via `toJson`/`fromJson` as **ISO-8601 strings**
   (no Firestore `Timestamp`s), so the Dart client and the Cloud Function agree on
   shape; day maths uses `addDays`/`dateOnly` to stay DST-safe.
