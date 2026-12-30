@@ -7,11 +7,14 @@ import {
   dayStartBound,
   defaultPrefs,
   isAlreadyExistsError,
+  isDue,
   isWithinQuietHours,
   isoDay,
+  lastDueBefore,
   localDateOnly,
   minuteOfDay,
   minuteOfDayInZone,
+  missedTaskIds,
   nudgeTimingAllows,
   occurrenceIdFor,
   occursOn,
@@ -651,4 +654,71 @@ test("claimExpiry: sets a TTL well past the day it guards", () => {
   // can never be collected while its own day is still in progress anywhere.
   const daysOut = (expiry.getTime() - now.getTime()) / 86400000;
   assert.ok(daysOut >= 2, `expected >= 2 days of retention, got ${daysOut}`);
+});
+
+// ── Due days and missed chores ────────────────────────────────────────────────
+
+const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const mondays = {
+  recurrence: {runtimeType: "strict", weekdays: [1]},
+  createdAt: "2026-01-01T09:00:00.000",
+};
+const weekly = {runtimeType: "flexible", period: "week", timesPerPeriod: 1};
+
+test("lastDueBefore: the latest due day, bounded by when the schedule began", () => {
+  const last = (task: Parameters<typeof lastDueBefore>[0], day: string) => {
+    const due = lastDueBefore(task, utc(day));
+    return due === null ? null : isoDay(due);
+  };
+  assert.equal(last(mondays, "2026-07-01"), "2026-06-29");
+  assert.equal(last(mondays, "2026-07-31"), "2026-07-27");
+  assert.equal(last({...mondays, createdAt: "2026-06-30T09:00:00.000"}, "2026-07-01"), null);
+  assert.equal(
+    last({...mondays, recurrenceSince: "2026-06-30T09:00:00.000"}, "2026-07-01"),
+    null,
+  );
+  assert.equal(last({...mondays, createdAt: undefined}, "2026-07-01"), null);
+  const once = {
+    recurrence: {runtimeType: "strict", exactDate: "2026-06-29T00:00:00.000"},
+    createdAt: "2026-01-01T09:00:00.000",
+  };
+  assert.equal(last(once, "2028-01-01"), "2026-06-29");
+  assert.equal(last(once, "2026-06-29"), null);
+});
+
+test("isDue: a flexible task starts the day it is added, a fixed one waits", () => {
+  const wednesday = utc("2026-07-01");
+  const createdAt = "2026-07-01T14:00:00.000";
+  assert.equal(isDue({recurrence: weekly, createdAt}, wednesday), true);
+  assert.equal(isDue({recurrence: weekly, createdAt}, utc("2026-06-29")), false);
+  assert.equal(isDue({...mondays, createdAt}, wednesday), false);
+  const seasonal = (season: string) => ({
+    recurrence: {...weekly, period: "year", season},
+    createdAt,
+  });
+  assert.equal(isDue(seasonal("summer"), wednesday), true);
+  assert.equal(isDue(seasonal("winter"), wednesday), false);
+});
+
+test("missedTaskIds: an untouched due day counts unless another row covers it", () => {
+  const missed = (rows: object[], touched: string[] = []) =>
+    missedTaskIds({
+      candidates: [{taskId: "t1", due: utc("2026-06-29")}],
+      touchedTaskIds: new Set(touched),
+      rows: rows as Parameters<typeof missedTaskIds>[0]["rows"],
+      today: utc("2026-06-30"),
+    });
+  const row = (originalDate: string, scheduledDate: string, taskId = "t1") => ({
+    taskId,
+    originalDate: `${originalDate}T00:00:00.000`,
+    scheduledDate: `${scheduledDate}T00:00:00.000`,
+  });
+  assert.deepEqual(missed([]), ["t1"]);
+  assert.deepEqual(missed([], ["t1"]), []);
+  // An older slip done on the due day, or still planned for later, covers it.
+  assert.deepEqual(missed([row("2026-06-22", "2026-06-29")]), []);
+  assert.deepEqual(missed([row("2026-06-22", "2026-07-03")]), []);
+  // Next week's, dragged about, does not. Nor does another task's row.
+  assert.deepEqual(missed([row("2026-07-06", "2026-07-08")]), ["t1"]);
+  assert.deepEqual(missed([row("2026-06-22", "2026-06-29", "t2")]), ["t1"]);
 });

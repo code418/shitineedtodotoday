@@ -186,6 +186,7 @@ void main() {
         repo.store[bins.id]!.recurrence,
         const Recurrence.strict(weekdays: [DateTime.tuesday]),
       );
+      expect(repo.store[bins.id]!.recurrenceSince, clock);
     });
 
     test('an edit that keeps the recurrence touches no occurrences', () async {
@@ -197,6 +198,7 @@ void main() {
       );
       expect(occRepo.store, before);
       expect(repo.store[bins.id]!.title, 'Put the bins out');
+      expect(repo.store[bins.id]!.recurrenceSince, isNull);
     });
   });
 

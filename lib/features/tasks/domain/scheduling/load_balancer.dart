@@ -31,7 +31,8 @@ int loadForDay(
 /// weekly rebalance and the overwhelm "reset".
 ///
 /// Strict tasks are fixed on their scheduled day (you can't move "every
-/// Monday"); flexible occurrences are placed on the earliest day inside their
+/// Monday") until they've been missed: a slipped one has lost its day anyway,
+/// so it spreads like the rest. Movable occurrences are placed on the earliest day inside their
 /// window that still has room under the budget, falling back to the
 /// least-loaded day when every day is already full. Moved occurrences become
 /// [OccurrenceStatus.rescheduled] with their [TaskOccurrence.originalDate]
@@ -65,7 +66,11 @@ List<TaskOccurrence> rebalance({
     // them fixed even though their recurrence is flexible.
     if (o.pinned) return false;
     final task = tasksById[o.taskId];
-    return task != null && task.recurrence is FlexibleRecurrence;
+    if (task == null) return false;
+    if (task.recurrence is FlexibleRecurrence) return true;
+    final original = o.originalDate;
+    return original != null &&
+        dateOnly(o.scheduledDate).isAfter(dateOnly(original));
   }
 
   final fixed = <TaskOccurrence>[];

@@ -73,6 +73,23 @@ test("open work carried from a past day (composite in+range query)", {skip}, asy
   assert.deepEqual([...out], ["t2"]);
 });
 
+test("a due day nobody touched is outstanding until dealt with", {skip}, async () => {
+  const uid = freshUid();
+  // Mondays only; TODAY is a Friday, so this was missed on 2026-07-20.
+  const tasks = [
+    {id: "t4", recurrence: notToday, createdAt: "2026-07-01T09:00:00.000"},
+  ];
+  assert.deepEqual([...(await computeOutstanding(db, uid, TODAY, tasks))], ["t4"]);
+  // An older slip done since then settles it (the since-then range query).
+  await seedOcc(uid, "t4_2026-07-13", {
+    taskId: "t4",
+    status: "done",
+    scheduledDate: at("2026-07-21"),
+    originalDate: at("2026-07-13"),
+  });
+  assert.deepEqual([...(await computeOutstanding(db, uid, TODAY, tasks))], []);
+});
+
 test("a row dated today (today-window query) blocks carry-forward", {skip}, async () => {
   const uid = freshUid();
   await Promise.all([

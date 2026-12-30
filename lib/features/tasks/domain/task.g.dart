@@ -22,6 +22,9 @@ _Task _$TaskFromJson(Map<String, dynamic> json) => _Task(
   reminderTimeOfDay: json['reminderTimeOfDay'] as String?,
   isActive: json['isActive'] as bool? ?? true,
   createdAt: DateTime.parse(json['createdAt'] as String),
+  recurrenceSince: json['recurrenceSince'] == null
+      ? null
+      : DateTime.parse(json['recurrenceSince'] as String),
   updatedAt: DateTime.parse(json['updatedAt'] as String),
 );
 
@@ -38,6 +41,7 @@ Map<String, dynamic> _$TaskToJson(_Task instance) => <String, dynamic>{
   'reminderTimeOfDay': instance.reminderTimeOfDay,
   'isActive': instance.isActive,
   'createdAt': instance.createdAt.toIso8601String(),
+  'recurrenceSince': instance.recurrenceSince?.toIso8601String(),
   'updatedAt': instance.updatedAt.toIso8601String(),
 };
 

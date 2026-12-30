@@ -40,6 +40,12 @@ String occurrenceId(String taskId, DateTime day) {
 ///   within that window (see [rescheduleMissed]) before it is considered
 ///   overdue. Seasonal anchors ("every summer") land on the first day of the
 ///   season (northern-hemisphere months).
+/// - A **new** flexible task is also due on the day it's added, so it shows up
+///   straight away instead of waiting for the next period's anchor.
+/// - A **missed** day is carried onto today until the task is done, skipped or
+///   next due. Only the latest missed day counts, so nothing stacks up.
+///
+/// `functions/src/reminder.ts` mirrors these rules: change both together.
 class ForgivingScheduler implements Scheduler {
   const ForgivingScheduler();
 
@@ -86,6 +92,7 @@ class ForgivingScheduler implements Scheduler {
             scheduledDate: day,
             status: OccurrenceStatus.rescheduled,
             originalDate: occ.originalDate ?? occ.scheduledDate,
+            windowEnd: occ.windowEnd ?? _dayBeforeNextDue(tasks, occ, day),
           ),
         );
       }
@@ -101,7 +108,7 @@ class ForgivingScheduler implements Scheduler {
     for (final task in tasks) {
       if (!task.isActive) continue;
       if (claimed.contains(task.id)) continue;
-      if (!_occursOn(task.recurrence, day)) continue;
+      if (!_isDue(task, day)) continue;
       // If this cycle's deterministic occurrence already exists (possibly on a
       // different day after a reschedule), don't regenerate it here.
       final id = occurrenceId(task.id, day);
@@ -117,6 +124,36 @@ class ForgivingScheduler implements Scheduler {
           windowEnd: window?.$2,
         ),
       );
+    }
+
+    // 3. Carry forward the latest day a task was due and nobody touched. Those
+    //    were never persisted (rows exist only once acted on), so step 1b can't
+    //    see them; without this an ignored chore would vanish until next due.
+    if (carryOverdue) {
+      final rowsByTask = <String, List<TaskOccurrence>>{};
+      for (final o in existing) {
+        (rowsByTask[o.taskId] ??= []).add(o);
+      }
+      for (final task in tasks) {
+        if (!task.isActive || claimed.contains(task.id)) continue;
+        if (_isDue(task, day)) continue;
+        final missed = _lastDueBefore(task, day);
+        if (missed == null) continue;
+        final id = occurrenceId(task.id, missed);
+        final rows = rowsByTask[task.id] ?? const <TaskOccurrence>[];
+        if (rows.any((o) => o.id == id || _covers(o, missed, day))) continue;
+        result.add(
+          TaskOccurrence(
+            id: id,
+            taskId: task.id,
+            scheduledDate: day,
+            originalDate: missed,
+            status: OccurrenceStatus.rescheduled,
+            windowStart: missed,
+            windowEnd: _dayBefore(_nextDueAfter(task, day)),
+          ),
+        );
+      }
     }
 
     return result;
@@ -156,6 +193,89 @@ class ForgivingScheduler implements Scheduler {
       status: OccurrenceStatus.rescheduled,
       originalDate: original,
     );
+  }
+
+  // ── due days ───────────────────────────────────────────────────────────────
+
+  /// Whether [task] is due on [day]: its recurrence lands there, or it's a
+  /// flexible task on the day it was added. Never before the schedule began.
+  bool _isDue(Task task, DateTime day) {
+    final created = dateOnly(task.createdAt);
+    final since = _scheduleStart(task);
+    if (day.isBefore(since)) return false;
+    if (_occursOn(task.recurrence, day)) return true;
+    return day == created && _startsOnDayAdded(task.recurrence, day);
+  }
+
+  DateTime _scheduleStart(Task task) {
+    final created = dateOnly(task.createdAt);
+    final changed = task.recurrenceSince;
+    if (changed == null) return created;
+    final since = dateOnly(changed);
+    return since.isAfter(created) ? since : created;
+  }
+
+  /// Flexible tasks start at once, except a seasonal one added out of season.
+  bool _startsOnDayAdded(Recurrence recurrence, DateTime day) {
+    if (recurrence is! FlexibleRecurrence) return false;
+    final season = recurrence.season;
+    if (season == null) return true;
+    final (start, end) = _seasonBounds(season, day);
+    return !day.isBefore(start) && !day.isAfter(end);
+  }
+
+  /// The latest day before [day] that [task] was due, or null. Looks back a
+  /// year, which covers every repeating pattern; a one-off has just one day.
+  DateTime? _lastDueBefore(Task task, DateTime day) {
+    if (task.recurrence case StrictRecurrence(:final exactDate?)) {
+      final due = dateOnly(exactDate);
+      return due.isBefore(day) && _isDue(task, due) ? due : null;
+    }
+    final since = _scheduleStart(task);
+    var cursor = addDays(day, -1);
+    for (var i = 0; i < 366 && !cursor.isBefore(since); i++) {
+      if (_isDue(task, cursor)) return cursor;
+      cursor = addDays(cursor, -1);
+    }
+    return null;
+  }
+
+  DateTime? _nextDueAfter(Task task, DateTime day) {
+    if (task.recurrence case StrictRecurrence(:final exactDate?)) {
+      final due = dateOnly(exactDate);
+      return due.isAfter(day) ? due : null;
+    }
+    var cursor = addDays(day, 1);
+    for (var i = 0; i < 366; i++) {
+      if (_isDue(task, cursor)) return cursor;
+      cursor = addDays(cursor, 1);
+    }
+    return null;
+  }
+
+  DateTime? _dayBefore(DateTime? day) => day == null ? null : addDays(day, -1);
+
+  DateTime? _dayBeforeNextDue(
+    List<Task> tasks,
+    TaskOccurrence occurrence,
+    DateTime day,
+  ) {
+    for (final task in tasks) {
+      if (task.id == occurrence.taskId) {
+        return _dayBefore(_nextDueAfter(task, day));
+      }
+    }
+    return null;
+  }
+
+  /// Whether [row], from another cycle, already stands in for the one missed on
+  /// [missed]: it was dealt with since then, or an older slip is still planned.
+  /// A *later* cycle dragged about in the future doesn't count.
+  bool _covers(TaskOccurrence row, DateTime missed, DateTime today) {
+    final scheduled = dateOnly(row.scheduledDate);
+    if (scheduled.isBefore(missed)) return false;
+    if (!scheduled.isAfter(today)) return true;
+    return !dateOnly(row.originalDate ?? row.scheduledDate).isAfter(today);
   }
 
   // ── recurrence evaluation ──────────────────────────────────────────────────
@@ -253,9 +373,11 @@ class ForgivingScheduler implements Scheduler {
       Season.winter => (12, 2),
     };
     if (season == Season.winter) {
-      // Dec of this year through Feb of next.
-      final start = DateTime(day.year, 12);
-      final end = DateTime(day.year + 1, 2, _daysInMonth(day.year + 1, 2));
+      // December through February; January and February belong to the winter
+      // that began the year before.
+      final year = day.month <= 2 ? day.year - 1 : day.year;
+      final start = DateTime(year, 12);
+      final end = DateTime(year + 1, 2, _daysInMonth(year + 1, 2));
       return (start, end);
     }
     final start = DateTime(day.year, startMonth);
