@@ -149,46 +149,52 @@ void main() {
   const strings = AppStrings.clean;
 
   for (final brightness in Brightness.values) {
-    testWidgets(
-      'every screen meets touch-target, label and contrast guidelines '
-      '(${brightness.name})',
-      (tester) async {
-        tester.platformDispatcher.platformBrightnessTestValue = brightness;
-        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-        final semantics = tester.ensureSemantics();
-        await _pumpApp(tester);
+    testWidgets('every screen meets touch-target, label and contrast guidelines '
+        '(${brightness.name})', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final semantics = tester.ensureSemantics();
+      await _pumpApp(tester);
 
-        await _expectAccessible(tester, 'Today');
-        for (final (tab, name) in [
-          (1, 'Schedule'),
-          (2, 'Insights'),
-          (3, 'You'),
-        ]) {
-          await tester.tap(find.byType(NavigationDestination).at(tab));
-          await tester.pumpAndSettle();
-          await _expectAccessible(tester, name);
-        }
-        for (final route in [
-          Routes.reminders,
-          Routes.account,
-          Routes.signIn,
-          Routes.focus,
-          Routes.household,
-          Routes.taskDetailPath('a'),
-        ]) {
-          _go(tester, route);
-          await tester.pumpAndSettle();
-          await _expectAccessible(tester, route);
-        }
-        semantics.dispose();
-      },
-    );
+      await _expectAccessible(tester, 'Today');
+      for (final (tab, name) in [
+        (1, 'Schedule'),
+        (2, 'Insights'),
+        (3, 'You'),
+      ]) {
+        await tester.tap(find.byType(NavigationDestination).at(tab));
+        await tester.pumpAndSettle();
+        await _expectAccessible(tester, name);
+      }
+      // Still on You: the privacy, support and licence rows sit below the fold.
+      await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.licences), findsOneWidget);
+      await _expectAccessible(tester, 'You (bottom)');
+      for (final route in [
+        Routes.reminders,
+        Routes.account,
+        Routes.signIn,
+        Routes.focus,
+        Routes.household,
+        Routes.taskDetailPath('a'),
+      ]) {
+        _go(tester, route);
+        await tester.pumpAndSettle();
+        await _expectAccessible(tester, route);
+      }
+      semantics.dispose();
+    });
   }
 
   testWidgets('onboarding meets the same guidelines', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pumpApp(tester, onboarded: false);
     await _expectAccessible(tester, 'Onboarding');
+    await tester.tap(find.text(strings.onboardingNext));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.usageStatsTitle), findsOneWidget);
+    await _expectAccessible(tester, 'Onboarding pace');
     semantics.dispose();
   });
 

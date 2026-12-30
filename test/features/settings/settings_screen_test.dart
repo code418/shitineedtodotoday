@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snitd/core/design/widgets/app_switch.dart';
+import 'package:snitd/core/links/app_links.dart';
 import 'package:snitd/core/strings/app_strings.dart';
 import 'package:snitd/features/home_widget/data/home_widget_bridge.dart';
 import 'package:snitd/features/settings/application/settings_providers.dart';
@@ -24,6 +25,70 @@ void main() {
     await tester.tap(find.byType(AppSwitch));
     await tester.pumpAndSettle();
     expect(prefs.getBool('profanity_enabled'), isTrue);
+  });
+
+  group('privacy', () {
+    Future<(SharedPreferences, List<Uri>)> pump(
+      WidgetTester tester, {
+      bool opens = true,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final opened = <Uri>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            linkOpenerProvider.overrideWithValue((uri) async {
+              opened.add(uri);
+              return opens;
+            }),
+          ],
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (prefs, opened);
+    }
+
+    Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+      await tester.scrollUntilVisible(finder, 200);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('usage stats are off until switched on', (tester) async {
+      final (prefs, _) = await pump(tester);
+      final toggle = find.descendant(
+        of: find.byType(UsageStatsCard),
+        matching: find.byType(AppSwitch),
+      );
+      await scrollTo(tester, toggle);
+      expect(tester.widget<AppSwitch>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSwitch>(toggle).value, isTrue);
+      expect(prefs.getBool('analytics_enabled'), isTrue);
+    });
+
+    testWidgets('the policy opens; support falls back to the address', (
+      tester,
+    ) async {
+      final (_, opened) = await pump(tester, opens: false);
+      final policy = find.text(AppStrings.clean.privacyPolicy);
+      await scrollTo(tester, policy);
+      await tester.tap(policy);
+      await tester.pumpAndSettle();
+      expect(opened, [AppLinks.privacy]);
+      expect(find.text('${AppLinks.privacy}'), findsOneWidget);
+
+      final support = find.text(AppStrings.clean.contactSupport);
+      ScaffoldMessenger.of(tester.element(policy)).clearSnackBars();
+      await scrollTo(tester, support);
+      await tester.tap(support);
+      await tester.pumpAndSettle();
+      expect(opened.last.scheme, 'mailto');
+      expect(find.text(AppLinks.supportEmail), findsOneWidget);
+    });
   });
 
   group('add the widget to the home screen', () {

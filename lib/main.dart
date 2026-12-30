@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'core/analytics/analytics_service.dart';
 import 'core/firebase/firebase_providers.dart';
 import 'core/firebase/firebase_setup.dart';
 import 'features/auth/data/auth_repository.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
   );
 
   if (firebaseReady) {
+    unawaited(container.read(analyticsServiceProvider).applyChoice());
     // Anonymous-first: get a user signed in so synced data has an owner.
     unawaited(_ensureSignedIn(container));
     // Taps on the Android home-screen widget run onHomeWidgetTap in the

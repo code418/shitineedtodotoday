@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
 import '../../../core/firebase/firebase_providers.dart';
 import '../../../core/util/date_labels.dart';
@@ -119,6 +120,9 @@ class TodayScreen extends ConsumerWidget {
                                         const [],
                                     dailyBudgetMinutes: budget,
                                   );
+                                  ref
+                                      .read(analyticsServiceProvider)
+                                      .log(AnalyticsEvent.overwhelmReset);
                                   if (context.mounted) {
                                     _snack(context, strings.spreadDone);
                                   }
@@ -367,6 +371,7 @@ class _SuggestionGroupState extends ConsumerState<_SuggestionGroup> {
     setState(() => _adding.add(suggestion.key));
     try {
       await svc.addFromSuggestion(suggestion);
+      ref.read(analyticsServiceProvider).log(AnalyticsEvent.taskAdded);
       if (mounted) _snack(context, strings.taskAdded);
     } catch (_) {
       if (mounted) _snack(context, strings.actionFailed);

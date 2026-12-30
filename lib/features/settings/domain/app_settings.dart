@@ -7,6 +7,7 @@ class AppSettings {
     this.profanityEnabled = false,
     this.dailyEnergyBudgetMinutes = 55,
     this.onboardingComplete = false,
+    this.analyticsEnabled = false,
   });
 
   /// When true, app-chrome text uses the cheeky/sweary wording. Off by default.
@@ -20,15 +21,20 @@ class AppSettings {
   /// flow.
   final bool onboardingComplete;
 
+  /// Whether the user opted in to usage statistics. Off unless they say so.
+  final bool analyticsEnabled;
+
   AppSettings copyWith({
     bool? profanityEnabled,
     int? dailyEnergyBudgetMinutes,
     bool? onboardingComplete,
+    bool? analyticsEnabled,
   }) => AppSettings(
     profanityEnabled: profanityEnabled ?? this.profanityEnabled,
     dailyEnergyBudgetMinutes:
         dailyEnergyBudgetMinutes ?? this.dailyEnergyBudgetMinutes,
     onboardingComplete: onboardingComplete ?? this.onboardingComplete,
+    analyticsEnabled: analyticsEnabled ?? this.analyticsEnabled,
   );
 
   // Value equality so the settings Notifier (and Riverpod's updateShouldNotify)
@@ -41,12 +47,14 @@ class AppSettings {
           runtimeType == other.runtimeType &&
           profanityEnabled == other.profanityEnabled &&
           dailyEnergyBudgetMinutes == other.dailyEnergyBudgetMinutes &&
-          onboardingComplete == other.onboardingComplete;
+          onboardingComplete == other.onboardingComplete &&
+          analyticsEnabled == other.analyticsEnabled;
 
   @override
   int get hashCode => Object.hash(
     profanityEnabled,
     dailyEnergyBudgetMinutes,
     onboardingComplete,
+    analyticsEnabled,
   );
 }

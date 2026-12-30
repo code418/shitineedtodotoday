@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/util/date_labels.dart';
@@ -149,6 +150,7 @@ class _TaskComposerSheetState extends ConsumerState<_TaskComposerSheet> {
           category: category.isEmpty ? null : category,
           estimatedEffortMinutes: _effort,
         );
+        ref.read(analyticsServiceProvider).log(AnalyticsEvent.taskAdded);
       } else {
         final existing = widget.existing!;
         await svc.updateTask(

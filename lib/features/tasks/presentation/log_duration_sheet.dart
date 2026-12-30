@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
 import '../../settings/application/settings_providers.dart';
 import '../application/occurrence_service.dart';
@@ -96,6 +97,9 @@ class _LogDurationSheetState extends ConsumerState<_LogDurationSheet> {
     }
 
     if (!mounted) return;
+    if (!_editing) {
+      ref.read(analyticsServiceProvider).log(AnalyticsEvent.taskCompleted);
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
 

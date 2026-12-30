@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/analytics/analytics_service.dart';
 import '../../../core/design/design.dart';
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/links/app_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/util/date_labels.dart';
 import '../../settings/application/settings_providers.dart';
+import '../../settings/presentation/settings_screen.dart' show UsageStatsCard;
 import '../../tasks/application/tasks_providers.dart';
 import '../../tasks/domain/task_suggestion.dart';
 
@@ -89,6 +92,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     await ref
         .read(settingsControllerProvider.notifier)
         .setOnboardingComplete(true);
+    ref.read(analyticsServiceProvider).log(AnalyticsEvent.onboardingFinished);
 
     if (!mounted) return;
     context.go(Routes.today);
@@ -148,6 +152,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     onSignIn: ref.watch(firebaseReadyProvider)
                         ? () => context.push('${Routes.signIn}?from=onboarding')
                         : null,
+                    onPrivacy: () => openLink(
+                      context,
+                      ref,
+                      AppLinks.privacy,
+                      fallback: '${AppLinks.privacy}',
+                    ),
                   ),
                   _PacePage(
                     strings: strings,
@@ -199,9 +209,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _WelcomePage extends StatelessWidget {
-  const _WelcomePage({required this.strings, this.onSignIn});
+  const _WelcomePage({
+    required this.strings,
+    required this.onPrivacy,
+    this.onSignIn,
+  });
 
   final AppStrings strings;
+
+  final VoidCallback onPrivacy;
 
   /// "Already have an account? Sign in" — hidden when null (no Firebase).
   final VoidCallback? onSignIn;
@@ -240,6 +256,8 @@ class _WelcomePage extends StatelessWidget {
               child: Text(strings.haveAccountSignIn),
             ),
           ],
+          const SizedBox(height: AppSpacing.x2),
+          TextButton(onPressed: onPrivacy, child: Text(strings.privacyPolicy)),
         ],
       ),
     );
@@ -313,6 +331,8 @@ class _PacePage extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.x8),
+          const UsageStatsCard(),
         ],
       ),
     );
