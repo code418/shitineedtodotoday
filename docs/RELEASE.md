@@ -52,8 +52,14 @@ the Web client id from it.
    firebase deploy --only functions
    firebase deploy --only hosting
    ```
-3. Build: `tool/build_release.sh`. It checks the key, the Google client id, the
-   merged manifest and the signature.
+3. Build: `tool/build_release.sh`. It checks the Flutter version, the key, the
+   Google client id, the merged manifest and the signature. The Flutter version
+   must match the one in `.github/workflows/ci.yml`. If yours is newer, use a
+   separate checkout:
+   ```bash
+   git clone --depth 1 --branch 3.47.9 https://github.com/flutter/flutter.git ~/development/flutter-3.47.9
+   PATH=~/development/flutter-3.47.9/bin:$PATH tool/build_release.sh
+   ```
 4. Upload `build/app/outputs/bundle/release/app-release.aab` to **Internal
    testing**, install it from Play, and run the checks below.
 5. Promote to production as a staged rollout: 10%, then 50%, then 100%, with a
