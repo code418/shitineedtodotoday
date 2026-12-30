@@ -48,17 +48,21 @@ class AppBadge extends StatelessWidget {
     return Container(
       height: 24,
       padding: const EdgeInsets.symmetric(horizontal: 9),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(AppRadii.pill),
       ),
-      child: Text(
-        label,
-        style: AppTypography.mono(
-          size: AppTypography.sizeXs,
-          weight: AppTypography.medium,
-          color: foreground,
+      // widthFactor keeps the pill as wide as its label. A Container alignment
+      // would stretch it across any parent with a bounded width.
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          label,
+          style: AppTypography.mono(
+            size: AppTypography.sizeXs,
+            weight: AppTypography.medium,
+            color: foreground,
+          ),
         ),
       ),
     );
